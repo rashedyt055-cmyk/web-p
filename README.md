@@ -35,7 +35,13 @@ Full server-side rendering of page content, per-section visual page builder, edi
 - **Real site (server + database):** double-click `start.bat` (Windows) or run `./start.sh` (Mac/Linux). Needs Node.js 22.13+. Then open http://localhost:3000 — admin at /gogorashed.
 - Note: `views/template.html` is the server's page; it cannot be opened by double-click because it needs the server.
 
-## Deploy on Vercel
-- Import the folder/repo in Vercel (Framework: **Other**, leave Build Command empty). `vercel.json` + `api/index.js` route every request to the Node server.
-- Set Environment Variables: `ADMIN_EMAIL`, `ADMIN_PASSWORD` (and optionally `NODE_ENV=production`).
-- LIMITATION: Vercel has no permanent disk. Database/uploads live in `/tmp` and reset on cold starts, so admin edits, contact messages, uploads and logins are NOT permanent there. For a permanent CMS use a VPS/Render/Railway/Fly (see Deploy VPS), or move the DB to Turso/Neon.
+## Deploy on Vercel + Supabase (database)
+1. Supabase Dashboard -> SQL Editor -> paste `supabase/schema.sql` -> Run (creates all tables, once).
+2. Vercel: import project, Framework **Other**, Build Command empty. Environment Variables:
+   - `ADMIN_EMAIL`, `ADMIN_PASSWORD` (first admin, created on first visit)
+   - optional: `SUPABASE_URL`, `SUPABASE_KEY` (already defaulted in `db.js` to your project / publishable key)
+   - recommended: `SUPABASE_SERVICE_KEY` = your Supabase **secret** key (Project Settings -> API Keys). Then run `supabase/lockdown.sql` so the public key can no longer touch your tables.
+3. Open `/gogorashed` to log in.
+- Local/offline: `DB_DRIVER=sqlite node server.js` uses a local `data.db` instead of Supabase.
+- Tests: `node test.js` (sqlite) and `node test/run-supabase.js` (Supabase driver against a mock).
+- Not persistent on Vercel: uploaded images (Media) are written to `/tmp`. Use image URLs, or move uploads to Supabase Storage later.

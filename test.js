@@ -1,4 +1,4 @@
-process.env.DB_FILE=':memory:';process.env.UPLOAD_DIR=require('os').tmpdir()+'/rashed-test-up';process.env.ADMIN_EMAIL='a@t.io';process.env.ADMIN_PASSWORD='Passw0rd!!';
+if(!process.env.TEST_SUPABASE)process.env.DB_FILE=':memory:';process.env.UPLOAD_DIR=require('os').tmpdir()+'/rashed-test-up';process.env.ADMIN_EMAIL='a@t.io';process.env.ADMIN_PASSWORD='Passw0rd!!';
 const srv=require('./server'),assert=require('assert');
 srv.listen(0,async()=>{const B='http://localhost:'+srv.address().port;let ck='',n=0;
  const f=async(p,m='GET',b,h={})=>{const r=await fetch(B+p,{method:m,headers:{'Content-Type':'application/json','X-Requested-With':'fetch',cookie:ck,...h},body:b?JSON.stringify(b):undefined});const sc=r.headers.get('set-cookie');if(sc)ck=sc.split(';')[0];const t=await r.text();let j;try{j=JSON.parse(t)}catch{j=t}return{s:r.status,j}};
