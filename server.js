@@ -133,12 +133,20 @@ async function api(req,res,url){
  send(res,404,{error:'Not found'});
 }
 const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.ico':'image/x-icon'};
+// Turns a database failure into a readable JSON error (no secrets) so setup problems are easy to see
+const dbErr=e=>{if(!e||!e.sb)return{error:'Server error'};const m=String(e.message||''),c=e.code||'';
+ let hint='Check the Supabase URL/key and that supabase/schema.sql was run.';
+ if(c==='PGRST205'||c==='42P01'||/Could not find the table|does not exist/i.test(m))hint='Tables not found. Run the whole supabase/schema.sql in Supabase -> SQL Editor.';
+ else if(c==='42501'||/permission denied|row-level security/i.test(m))hint='Permission denied. Re-run the whole supabase/schema.sql (it contains the GRANT and policy lines).';
+ else if(e.status===401||e.status===403||/api key/i.test(m))hint='Supabase rejected the key. Check SUPABASE_URL / SUPABASE_KEY (or SUPABASE_SERVICE_KEY) on Vercel.';
+ return{error:'Database error',code:c,detail:m.slice(0,200),hint}};
 const server=http.createServer(async(req,res)=>{
  res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','same-origin');res.setHeader('Permissions-Policy','camera=(),microphone=(),geolocation=()');if(process.env.NODE_ENV==='production')res.setHeader('Strict-Transport-Security','max-age=31536000; includeSubDomains');
  res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'");
  const url=new URL(req.url,'http://x');
  try{
   const P=url.pathname.replace(/(.)\/$/,'$1');
+  if(P==='/api/health'){try{await ready();await one('SELECT 1 x FROM settings');return send(res,200,{ok:true,driver:USE_SB?'supabase':'sqlite'})}catch(e){return send(res,503,dbErr(e))}}
   await ready();
   if(P.startsWith('/api/'))return await api(req,res,url);
   const S=(await settings()),base=(S.siteUrl||'').replace(/\/$/,'')||'http://'+req.headers.host;
@@ -149,7 +157,7 @@ const server=http.createServer(async(req,res)=>{
   const f=path.join(PUB,path.normalize(P).replace(/^(\.\.[\/\\])+/,''));
   if(P!=='/'&&P!=='/index.html'&&f.startsWith(PUB)&&fs.existsSync(f)&&fs.statSync(f).isFile())return sendBuf(req,res,fs.readFileSync(f),MIME[path.extname(f)]||'application/octet-stream','public, max-age=3600');
   const pg=(await pageHtml(P,S,base));return sendBuf(req,res,Buffer.from(pg.html),'text/html; charset=utf-8','no-cache',pg.code);
- }catch(e){console.error(e);if(!res.headersSent){const miss=e&&(e.code==='PGRST205'||e.code==='42P01'||/Could not find the table|does not exist/i.test(e.message||''));send(res,miss?503:500,{error:miss?'Database tables not found. Run supabase/schema.sql in the Supabase SQL Editor.':'Server error'})}}
+ }catch(e){console.error(e);if(!res.headersSent)send(res,e&&e.sb?503:500,dbErr(e))}
 });
 if(require.main===module)server.listen(PORT,()=>console.log('RASHED site: http://localhost:'+PORT));
 module.exports=server;

@@ -43,9 +43,11 @@ function parse(sql, args) {
 async function rest(p, method, qs, body, extra = {}) {
   const h = { apikey: SB_KEY, 'Content-Type': 'application/json', ...extra };
   if (SB_KEY.startsWith('eyJ')) h.Authorization = 'Bearer ' + SB_KEY; // legacy JWT keys only
-  const r = await fetch(`${SB_URL}/rest/v1/${p}${qs ? '?' + qs : ''}`, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) });
+  let r;
+  try { r = await fetch(`${SB_URL}/rest/v1/${p}${qs ? '?' + qs : ''}`, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) }); }
+  catch (x) { const e = new Error('Cannot reach Supabase: ' + (x.cause && x.cause.code || x.message)); e.sb = true; throw e; }
   const t = await r.text(); let j; try { j = t ? JSON.parse(t) : null; } catch { j = t; }
-  if (!r.ok) { const e = new Error((j && (j.message || j.hint)) || ('Supabase HTTP ' + r.status)); e.status = r.status; e.code = j && j.code; throw e; }
+  if (!r.ok) { const e = new Error((j && (j.message || j.hint)) || ('Supabase HTTP ' + r.status)); e.sb = true; e.status = r.status; e.code = j && j.code; throw e; }
   return { j, r };
 }
 const wq = (where) => where.map(([c, op, v]) => `${c}=${op}.${v === null ? 'null' : encodeURIComponent(String(v))}`);
