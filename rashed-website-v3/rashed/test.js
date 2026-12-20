@@ -1,0 +1,40 @@
+process.env.DB_FILE=':memory:';process.env.UPLOAD_DIR=require('os').tmpdir()+'/rashed-test-up';process.env.ADMIN_EMAIL='a@t.io';process.env.ADMIN_PASSWORD='Passw0rd!!';
+const srv=require('./server'),assert=require('assert');
+srv.listen(0,async()=>{const B='http://localhost:'+srv.address().port;let ck='',n=0;
+ const f=async(p,m='GET',b,h={})=>{const r=await fetch(B+p,{method:m,headers:{'Content-Type':'application/json','X-Requested-With':'fetch',cookie:ck,...h},body:b?JSON.stringify(b):undefined});const sc=r.headers.get('set-cookie');if(sc)ck=sc.split(';')[0];const t=await r.text();let j;try{j=JSON.parse(t)}catch{j=t}return{s:r.status,j}};
+ const ok=(c,m)=>{assert(c,m);n++;console.log('PASS',m)};
+ try{
+ let r=await f('/api/public');ok(r.s===200&&r.j.services.length===7&&r.j.cases.length===6,'public data seeded (7 services, 6 case studies)');
+ for(const p of['/','/services','/services/seo','/case-studies','/about','/contact','/gogorashed','/case-studies/seo-success-ecommerce']){r=await f(p);ok(r.s===200&&String(r.j).includes('id="app"'),'route serves app '+p)}
+ r=await f('/api/contact','POST',{name:'',email:'bad',message:''});ok(r.s===400,'contact validation rejects bad input');
+ r=await f('/api/contact','POST',{name:'T',email:'t@x.io',message:'hi',service:'SEO'});ok(r.s===200,'contact saved to DB');
+ r=await f('/api/admin/stats');ok(r.s===401,'admin API blocked when logged out');
+ r=await f('/api/login','POST',{email:'a@t.io',password:'wrong'});ok(r.s===401,'wrong password rejected');
+ r=await f('/api/login','POST',{email:'a@t.io',password:'Passw0rd!!'});ok(r.s===200&&r.j.role==='superadmin','login success');
+ r=await f('/api/admin/messages');ok(r.j.length===1,'admin sees contact message');
+ r=await f('/api/admin/services','POST',{title:'New Svc',description:'d',icon:'bot',pos:9,published:1});ok(r.s===200,'create service');const id=r.j.id;
+ r=await f('/api/admin/services/'+id,'PUT',{title:'Edited',description:'d',published:0});ok(r.s===200,'update service');
+ r=await f('/api/public');ok(!r.j.services.find(s=>s.title==='Edited'),'unpublished service hidden from public');
+ r=await f('/api/admin/services/'+id,'DELETE');ok(r.s===200,'delete service');
+ r=await f('/api/admin/settings','PUT',{brand:'NEWBRAND'});r=await f('/api/public');ok(r.j.settings.brand==='NEWBRAND','settings persist and reach public site');
+ r=await f('/robots.txt');ok(r.s===200&&/Disallow: \/gogorashed/.test(r.j)&&/Sitemap:/.test(r.j),'robots.txt generated');
+ r=await f('/sitemap.xml');ok(r.s===200&&r.j.includes('/services/seo')&&!r.j.includes('gogorashed'),'sitemap.xml generated from DB');
+ r=await f('/api/admin/seo','PUT',{path:'/about',title:'Custom About Title',description:'Custom desc',noindex:0});ok(r.s===200,'save page SEO');
+ r=await f('/about');ok(r.j.includes('<title>Custom About Title</title>')&&r.j.includes('rel="canonical"')&&r.j.includes('og:title')&&r.j.includes('application/ld+json'),'SEO tags + schema injected in HTML head');
+ r=await f('/xyz');ok(r.s===404,'unknown URL returns real 404');
+ await f('/api/admin/settings','PUT',{redirects:'/old /about 301',gsc:'<meta name="google-site-verification" content="abc123" />'});
+ r=await fetch(B+'/old',{redirect:'manual'});ok(r.status===301&&r.headers.get('location')==='/about','301 redirect works');
+ r=await f('/');ok(r.j.includes('google-site-verification" content="abc123"'),'Search Console tag injected');
+ const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+ r=await f('/api/admin/media','POST',{data:png,alt:'pixel'});ok(r.s===200,'image upload');
+ r=await f('/uploads/'+r.j.file);ok(r.s===200,'uploaded image served');
+ r=await f('/api/admin/media','POST',{data:Buffer.from('notanimage-notanimage').toString('base64'),alt:'x'});ok(r.s===400,'non-image upload rejected');
+ r=await f('/api/admin/users','POST',{email:'v@t.io',password:'viewerpass1',role:'viewer'});ok(r.s===200,'superadmin creates viewer');
+ r=await f('/api/admin/services','POST',{title:'x'},{'X-Requested-With':''});ok(r.s===403,'CSRF header required');
+ await f('/api/logout','POST');ck='';
+ r=await f('/api/login','POST',{email:'v@t.io',password:'viewerpass1'});ok(r.s===200,'viewer login');
+ r=await f('/api/admin/services','POST',{title:'x'});ok(r.s===403,'viewer cannot write (server-side RBAC)');
+ r=await f('/api/admin/users');ok(r.s===403,'viewer cannot list users');
+ r=await f('/api/admin/stats');ok(r.s===200,'viewer can read dashboard');
+ console.log(`\nALL ${n} CHECKS PASSED`);}catch(e){console.error('FAIL',e.message);process.exitCode=1}
+ srv.close();process.exit(process.exitCode||0)});
