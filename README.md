@@ -33,4 +33,9 @@ Full server-side rendering of page content, per-section visual page builder, edi
 ## Opening the site
 - **Double-click `index.html`** → opens an offline demo in any browser (no install; data is stored in the browser only).
 - **Real site (server + database):** double-click `start.bat` (Windows) or run `./start.sh` (Mac/Linux). Needs Node.js 22.13+. Then open http://localhost:3000 — admin at /gogorashed.
-- Note: `public/index.html` is the server's page; it cannot be opened by double-click because it needs the server.
+- Note: `views/template.html` is the server's page; it cannot be opened by double-click because it needs the server.
+
+## Deploy on Vercel
+- Import the folder/repo in Vercel (Framework: **Other**, leave Build Command empty). `vercel.json` + `api/index.js` route every request to the Node server.
+- Set Environment Variables: `ADMIN_EMAIL`, `ADMIN_PASSWORD` (and optionally `NODE_ENV=production`).
+- LIMITATION: Vercel has no permanent disk. Database/uploads live in `/tmp` and reset on cold starts, so admin edits, contact messages, uploads and logins are NOT permanent there. For a permanent CMS use a VPS/Render/Railway/Fly (see Deploy VPS), or move the DB to Turso/Neon.

@@ -1,7 +1,9 @@
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 const {DatabaseSync}=require('node:sqlite');
-const PORT=process.env.PORT||3000, PUB=path.join(__dirname,'public'),UPL=process.env.UPLOAD_DIR||path.join(__dirname,'uploads');
-const db=new DatabaseSync(process.env.DB_FILE||path.join(__dirname,'data.db'));
+const PORT=process.env.PORT||3000, PUB=path.join(__dirname,'public');
+// Vercel's filesystem is read-only except /tmp (ephemeral) -> use /tmp there
+const WR=process.env.VERCEL?'/tmp':__dirname, UPL=process.env.UPLOAD_DIR||path.join(WR,'uploads');
+const db=new DatabaseSync(process.env.DB_FILE||path.join(WR,'data.db'));
 db.exec(`PRAGMA journal_mode=WAL;
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,email TEXT UNIQUE,pass TEXT,role TEXT,active INT DEFAULT 1,last_login TEXT,created TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,uid INT,exp INT);
@@ -57,7 +59,7 @@ const A=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;
 const BASE=[['/','Home'],['/services','Services'],['/case-studies','Case Studies'],['/about','About'],['/contact','Contact']];
 const pagesList=()=>[...BASE,...q('SELECT slug,title FROM services WHERE published=1 ORDER BY pos').map(s=>['/services/'+s.slug,'Service: '+s.title]),...q('SELECT slug,title FROM cases WHERE published=1').map(s=>['/case-studies/'+s.slug,'Case: '+s.title])];
 const DEFSEO={'/':['RASHED – Digital Growth Expert | SEO, Facebook Ads & Automation','Expert SEO, local SEO, Facebook Ads, graphics design and automation to grow your business online.'],'/services':['Digital Marketing Services | RASHED','SEO, Local SEO, Technical SEO, Google Business Profile, Graphics Design, Facebook Ads and Automation.'],'/case-studies':['Case Studies – Real Results | RASHED','Real projects, proven strategies and measurable results.'],'/about':['About Rashed – Digital Marketer & SEO Expert','Meet Rashed, a digital marketer and SEO expert helping businesses grow online.'],'/contact':['Contact Rashed | Free Consultation','Send a message to discuss your project and get a free consultation.']};
-const TPL=fs.readFileSync(path.join(PUB,'index.html'),'utf8');
+const TPL=fs.readFileSync(path.join(__dirname,'views','template.html'),'utf8');
 function sendBuf(req,res,buf,type,cc,code=200){const h={'Content-Type':type,'Cache-Control':cc,Vary:'Accept-Encoding'};
  if(code===200){const et='"'+crypto.createHash('md5').update(buf).digest('hex').slice(0,16)+'"';if(req.headers['if-none-match']===et){res.writeHead(304,{ETag:et});return res.end()}h.ETag=et}
  if(/text|javascript|xml|json|svg/.test(type)&&/\bgzip\b/.test(req.headers['accept-encoding']||'')){buf=zlib.gzipSync(buf);h['Content-Encoding']='gzip'}
