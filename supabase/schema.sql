@@ -32,3 +32,9 @@ begin
     execute format('create policy "app_anon_all" on %I for all to anon using (true) with check (true)', t);
   end loop;
 end $$;
+
+-- Make sure the API roles may use the tables (newer Supabase projects do not grant this automatically).
+grant usage on schema public to anon, authenticated, service_role;
+grant all on all tables in schema public to anon, authenticated, service_role;
+grant all on all sequences in schema public to anon, authenticated, service_role;
+notify pgrst, 'reload schema';
