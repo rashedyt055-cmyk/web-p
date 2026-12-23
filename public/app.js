@@ -29,7 +29,7 @@ const im=(u,a,w,h,e)=>u?`<img src="${esc(u)}" alt="${esc(a)}" width="${w}" heigh
 function chrome(active,inner,crumbs){const s=S();const on=h=>active===h?'on':'';
  return `<header class="nav"><div class="wrap"><a data-l href="/" class="logo"><i>R</i><span>${esc(s.brand)}<small>${esc(s.tagline)}</small></span></a>
  <button class="burger" aria-label="Menu" aria-expanded="false">☰</button>
- <nav class="links" aria-label="Main">${L('/','Home',on('/'))}<div class="dd"><button class="${on('/services')}" aria-haspopup="true">Services ▾</button><div class="menu">${L('/services','All Services')}${D.services.map(x=>L('/services/'+x.slug,esc(x.title))).join('')}</div></div>
+ <nav class="links" aria-label="Main">${L('/','Home',on('/'))}<div class="dd"><button class="${on('/services')}" aria-haspopup="true">Services ▾</button><div class="menu">${D.services.map(x=>L('/services/'+x.slug,esc(x.title))).join('')}</div></div>
  ${L('/case-studies','Case Studies',on('/case-studies'))}${L('/about','About',on('/about'))}${L('/contact','Contact',on('/contact'))}${L('/contact','Hire Me →','btn sm m-only')}</nav>
  ${L('/contact','Hire Me →','btn sm hide-m')}</div></header>
  <main>${inner}</main>
